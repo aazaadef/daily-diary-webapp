@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Diary Generator</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --background: #f9fafb;
+            --surface: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --border: #e5e7eb;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--background);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            background: var(--surface);
+            padding: 2.5rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            width: 100%;
+            max-width: 500px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-top: 0;
+            margin-bottom: 0.5rem;
+            text-align: center;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            text-align: center;
+            margin-bottom: 2rem;
+            font-size: 0.875rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            color: var(--text-main);
+        }
+
+        input[type="text"], input[type="file"] {
+            width: 100%;
+            padding: 0.625rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.875rem;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        button {
+            width: 100%;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.75rem;
+            font-weight: 500;
+            font-size: 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+        
+        button:disabled {
+            background-color: var(--text-muted);
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            margin-top: 1rem;
+            font-size: 0.875rem;
+            text-align: center;
+            color: var(--text-muted);
+            min-height: 1.25rem;
+        }
+        
+        .error {
+            color: #dc2626;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Daily Diary Generator</h1>
+    <p class="subtitle">Extract structured behavioral datasets automatically</p>
+
+    <form id="generatorForm">
+        <div class="form-group">
+            <label for="detailedFile">Detailed Behaviour Dataset (.xlsx)</label>
+            <input type="file" id="detailedFile" accept=".xlsx" required>
+        </div>
+
+        <div class="form-group">
+            <label for="metadataFile">Metadata Dataset (.xlsx) (Papoilas)</label>
+            <input type="file" id="metadataFile" accept=".xlsx" required>
+        </div>
+
+        <div class="form-group">
+            <label for="country">Country</label>
+            <input type="text" id="country" placeholder="e.g. Portugal" required>
+        </div>
+
+        <div class="form-group">
+            <label for="group">Group</label>
+            <input type="text" id="group" placeholder="e.g. Papoilas" required>
+        </div>
+
+        <button type="submit" id="submitBtn">Generate Daily Diary</button>
+        <div class="status" id="statusMsg"></div>
+    </form>
+</div>
+
+<script>
+    document.getElementById('generatorForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const detailedFile = document.getElementById('detailedFile').files[0];
+        const metadataFile = document.getElementById('metadataFile').files[0];
+        const country = document.getElementById('country').value;
+        const group = document.getElementById('group').value;
+        
+        if (!detailedFile || !metadataFile || !country || !group) {
+            alert('Please fill in all fields.');
+            return;
+        }
+        
+        const submitBtn = document.getElementById('submitBtn');
+        const statusMsg = document.getElementById('statusMsg');
+        
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Processing...';
+        statusMsg.textContent = 'Uploading and processing data...';
+        statusMsg.className = 'status';
+
+        const formData = new FormData();
+        formData.append('detailed_file', detailedFile);
+        formData.append('metadata_file', metadataFile);
+        formData.append('country', country);
+        formData.append('group', group);
+
+        try {
+            const response = await fetch('/api/generate', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.detail || 'Failed to process files');
+            }
+
+            // Download logic
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = 'daily_diary.xlsx';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            
+            statusMsg.textContent = 'Success! File downloaded.';
+            statusMsg.style.color = '#16a34a';
+        } catch (error) {
+            console.error(error);
+            statusMsg.textContent = `Error: ${error.message}`;
+            statusMsg.className = 'status error';
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Generate Daily Diary';
+        }
+    });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,7 @@
+.venv/
+output_files/
+__pycache__/
+*.pyc
+*.pyo
+inspect_columns.py
+deploy.sh
